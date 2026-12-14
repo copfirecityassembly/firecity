@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C.O.P. Fire City Assembly | Members Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(145deg, #064A91 55%, #04366D);
+    font-family: Arial, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.container { width: 100%; max-width: 440px; }
+
+header {
+    text-align: center;
+    color: white;
+    margin-bottom: 22px;
+    line-height: 1.5;
+}
+
+header p {
+    margin: 5px;
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+header h1 { color: #FFD447; font-size: 25px; margin: 13px 0; }
+
+.slogan { color: #FFD447; font-style: italic; font-weight: bold; }
+
+.yellow-line {
+    width: 85px;
+    height: 4px;
+    background: #FFD447;
+    border-radius: 10px;
+    margin: 15px auto;
+}
+
+.login-box {
+    background: white;
+    padding: 28px 23px;
+    border-radius: 14px;
+    border-top: 6px solid #FFD447;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+}
+
+h2 { color: #064A91; text-align: center; margin-top: 0; }
+
+.intro { text-align: center; color: #555; font-size: 14px; }
+
+label {
+    display: block;
+    margin-top: 17px;
+    color: #064A91;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    margin-top: 7px;
+    border: 1px solid #ccc;
+    border-radius: 7px;
+    font-size: 16px;
+    outline-color: #064A91;
+}
+
+button {
+    width: 100%;
+    padding: 15px;
+    margin-top: 22px;
+    background: #064A91;
+    color: white;
+    border: 2px solid #FFD447;
+    border-radius: 7px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:disabled { opacity: 0.65; }
+
+.register { text-align: center; margin-top: 20px; font-size: 14px; }
+
+.register a { color: #064A91; font-weight: bold; text-decoration: none; }
+
+.register a:hover { text-decoration: underline; }
+
+#message {
+    text-align: center;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+footer {
+    color: white;
+    text-align: center;
+    margin-top: 22px;
+    font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <p>THE CHURCH OF PENTECOST</p>
+    <p>DOWNTOWN OFAAKOR AREA</p>
+    <p>QUEEN CITY DISTRICT</p>
+    <div class="yellow-line"></div>
+    <h1>C.O.P. FIRE CITY ASSEMBLY</h1>
+    <p>MEMBERS PORTAL</p>
+    <p class="slogan">Fire: Is burning in my soul.</p>
+</header>
+
+<div class="login-box">
+    <h2>Portal Login</h2>
+    <p class="intro">Sign in with your registered account.</p>
+
+    <form id="loginForm">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" placeholder="Enter your email address" required>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="Enter your password" required>
+
+        <button type="submit" id="loginButton">Sign In</button>
+    </form>
+
+    <p id="message" role="status"></p>
+
+    <div class="register">
+        New Member?
+        <a href="register.html">Register Here</a><br><br>Approved already? <a href="create-password.html">Create Password</a>
+    </div>
+</div>
+
+<footer>C.O.P. Fire City Assembly</footer>
+</div>
+
+<script>
+const SUPABASE_URL = "https://hlpatmeyeukisudjxxij.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ijB4sOzzuB_tawxlJkGa1w_1M91ASv2";
+
+// Change these if your pages have different names
+const ADMIN_PAGE = "admin.html";
+const MEMBER_PAGE = "admin.html";
+
+const message = document.getElementById("message");
+const button = document.getElementById("loginButton");
+const form = document.getElementById("loginForm");
+
+function showMessage(text, color) {
+    message.textContent = text;
+    message.style.color = color;
+}
+
+async function login(event) {
+    event.preventDefault();
+
+    button.disabled = true;
+    button.textContent = "Signing in...";
+    showMessage("Please wait...", "#064A91");
+
+    try {
+        if (!window.supabase) {
+            throw new Error("The login service did not load. Check your internet connection and reload the page.");
+        }
+
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        const { data, error } = await db.auth.signInWithPassword({ email, password });
+
+        if (error) throw error;
+
+        const { data: role, error: roleError } = await db
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", data.user.id)
+            .maybeSingle();
+
+        if (roleError) throw roleError;
+
+        const adminRoles = [
+            "Administrator",
+            "Presiding Elder",
+            "Local Secretary",
+            "Assistant Local Secretary",
+            "Media Head"
+        ];
+
+        if (role && adminRoles.includes(role.role)) {
+            showMessage("Login successful. Opening dashboard...", "green");
+            window.location.href = ADMIN_PAGE;
+            return;
+        }
+
+        const { data: member, error: memberError } = await db
+            .from("members")
+            .select("id, account_status")
+            .eq("auth_user_id", data.user.id)
+            .maybeSingle();
+
+        if (memberError) throw memberError;
+
+        if (!member) {
+            await db.auth.signOut();
+            throw new Error("Your account is not linked to an approved church membership record. Please contact church administration.");
+        }
+
+        if (member.account_status !== "active") {
+            await db.auth.signOut();
+            throw new Error("Your membership account is not active yet. Please contact church administration.");
+        }
+
+        showMessage("Login successful. Opening portal...", "green");
+        window.location.href = MEMBER_PAGE;
+
+    } catch (error) {
+        showMessage(error.message || "Login failed. Please try again.", "red");
+        button.disabled = false;
+        button.textContent = "Sign In";
+    }
+}
+
+form.addEventListener("submit", login);
+</script>
+</body>
+</html>
