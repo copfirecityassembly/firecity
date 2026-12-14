@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create Password | Fire City Assembly</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;font-family:Arial,sans-serif;background:#064A91}
+form{max-width:440px;margin:30px auto;background:#fff;padding:22px;border-radius:14px;border-top:6px solid #FFD447}
+h2{color:#064A91}
+input,button{width:100%;padding:14px;margin:8px 0;border:1px solid #ccc;border-radius:7px;font-size:16px}
+button{background:#064A91;color:#fff;border:2px solid #FFD447}
+</style>
+</head>
+<body>
+<form id="form">
+<h2>Create Your Password</h2>
+<p>For approved members. Use the email and phone number you registered with.</p>
+<input id="email" type="email" placeholder="Email address" required>
+<input id="phone" type="tel" placeholder="Phone number" required>
+<input id="password" type="password" placeholder="New password (8 or more)" minlength="8" required>
+<input id="again" type="password" placeholder="Type password again" required>
+<button id="btn">Create Password</button>
+<p id="msg" role="status"></p>
+<a href="index.html">Back to Login</a>
+</form>
+<script>
+const $=id=>document.getElementById(id);
+$("form").addEventListener("submit",async e=>{
+e.preventDefault();
+const email=$("email").value.trim().toLowerCase(),phone=$("phone").value.trim(),password=$("password").value;
+if(password!==$("again").value)return $("msg").textContent="The two passwords do not match.";
+$("btn").disabled=true;
+$("msg").textContent="Please wait...";
+try{
+const db=window.supabase.createClient("https://hlpatmeyeukisudjxxij.supabase.co","sb_publishable_ijB4sOzzuB_tawxlJkGa1w_1M91ASv2");
+const check=await db.rpc("cop_can_create",{p_email:email,p_phone:phone});
+if(check.error)throw check.error;
+if(!check.data)throw new Error("No approved member matches these details, or a password already exists. Contact church administration.");
+const {error}=await db.auth.signUp({email,password,options:{data:{phone}}});
+if(error)throw error;
+await db.auth.signOut();
+$("form").reset();
+$("msg").textContent="Password created. Go to Login and sign in.";
+}catch(err){$("msg").textContent=err.message}
+$("btn").disabled=false;
+});
+</script>
+</body>
+</html>
