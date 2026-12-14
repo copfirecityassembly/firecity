@@ -3,50 +3,168 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Create Password | Fire City Assembly</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<title>C.O.P. Fire City Assembly Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:20px;font-family:Arial,sans-serif;background:#064A91}
-form{max-width:440px;margin:30px auto;background:#fff;padding:22px;border-radius:14px;border-top:6px solid #FFD447}
-h2{color:#064A91}
-input,button{width:100%;padding:14px;margin:8px 0;border:1px solid #ccc;border-radius:7px;font-size:16px}
-button{background:#064A91;color:#fff;border:2px solid #FFD447}
+body{margin:0;font-family:Arial,sans-serif;background:#f2f5f9;color:#222}
+header{background:#064A91;color:#fff;text-align:center;padding:18px 12px;border-bottom:5px solid #FFD447}
+header h2{color:#FFD447;margin:10px}
+nav{background:#fff;padding:10px;display:flex;gap:7px;overflow-x:auto;position:sticky;top:0;box-shadow:0 2px 5px #ccc}
+button{background:#064A91;color:#fff;border:0;border-radius:5px;padding:11px;margin:3px 0;white-space:nowrap}
+button:disabled{opacity:.6}
+.red{background:#b3261e}
+main{max-width:800px;margin:auto;padding:12px}
+.item{background:#fff;border:1px solid #ddd;border-radius:8px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+h3,h4{color:#064A91}
+input,textarea,select{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:5px;font-size:15px}
+small{color:#666}
 </style>
 </head>
 <body>
-<form id="form">
-<h2>Create Your Password</h2>
-<p>For approved members. Use the email and phone number you registered with.</p>
-<input id="email" type="email" placeholder="Email address" required>
-<input id="phone" type="tel" placeholder="Phone number" required>
-<input id="password" type="password" placeholder="New password (8 or more)" minlength="8" required>
-<input id="again" type="password" placeholder="Type password again" required>
-<button id="btn">Create Password</button>
+<header>
+<div>THE CHURCH OF PENTECOST<br>DOWNTOWN OFAAKOR AREA<br>QUEEN CITY DISTRICT</div>
+<h2>C.O.P. FIRE CITY ASSEMBLY</h2>
+<div>Fire: Is burning in my soul.</div>
+</header>
+<nav id="nav"></nav>
+<main>
+<p id="who">Loading...</p>
 <p id="msg" role="status"></p>
-<a href="index.html">Back to Login</a>
-</form>
+<div id="view"></div>
+</main>
+
 <script>
-const $=id=>document.getElementById(id);
-$("form").addEventListener("submit",async e=>{
-e.preventDefault();
-const email=$("email").value.trim().toLowerCase(),phone=$("phone").value.trim(),password=$("password").value;
-if(password!==$("again").value)return $("msg").textContent="The two passwords do not match.";
-$("btn").disabled=true;
-$("msg").textContent="Please wait...";
-try{
 const db=window.supabase.createClient("https://hlpatmeyeukisudjxxij.supabase.co","sb_publishable_ijB4sOzzuB_tawxlJkGa1w_1M91ASv2");
-const check=await db.rpc("cop_can_create",{p_email:email,p_phone:phone});
-if(check.error)throw check.error;
-if(!check.data)throw new Error("No approved member matches these details, or a password already exists. Contact church administration.");
-const {error}=await db.auth.signUp({email,password,options:{data:{phone}}});
-if(error)throw error;
-await db.auth.signOut();
-$("form").reset();
-$("msg").textContent="Password created. Go to Login and sign in.";
-}catch(err){$("msg").textContent=err.message}
-$("btn").disabled=false;
-});
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const q=async p=>{const {data,error}=await p;if(error)throw error;return data};
+const card=h=>`<div class="item">${h}</div>`;
+const list=(a,f,none)=>a.map(f).join("")||card(none);
+const options=(a,f="name",v="id")=>'<option value="">Choose...</option>'+a.map(x=>`<option value="${esc(x[v])}">${esc(x[f])}</option>`).join("");
+const say=(t,c="green")=>{$("msg").textContent=t;$("msg").style.color=c};
+const T={ministry:["ministries","ministry_memberships","ministry_id"],department:["departments","department_memberships","department_id"]};
+let user,role="",member=null,mine=[],page="home";
+let manager=false,poster=false;
+
+async function start(){
+const {session}=await q(db.auth.getSession());
+if(!session)return location.href="index.html";
+user=session.user;
+role=(await q(db.from("user_roles").select("role").eq("user_id",user.id).maybeSingle()))?.role||"";
+member=await q(db.from("members").select("*").eq("auth_user_id",user.id).maybeSingle());
+if(member&&member.account_status!=="active")member=null;
+const admin=["Administrator","Presiding Elder","Local Secretary","Assistant Local Secretary","Local Secretary Assistant","Media Head"].includes(role);
+if(!member&&!admin)return signOut();
+manager=["Administrator","Presiding Elder","Local Secretary"].includes(role);
+poster=manager||role==="Media Head";
+mine=await q(db.from("group_leaders").select("*").eq("user_id",user.id));
+$("who").textContent="Welcome, "+(member?member.full_name:user.email)+(role?" ("+role+")":"");
+const tabs=[["home","Home"],["ann","Announcements"],["events","Events"],["ministry","Ministries"],["department","Departments"],["my","My Membership"]];
+if(poster||mine.length)tabs.push(["post","Post"]);
+if(manager)tabs.push(["reg","Registration"],["dreq","Department Requests"],["members","Members"],["att","Attendance"],["groups","Manage Groups"],["pubs","Assign Publishers"],["giving","Giving"]);
+$("nav").innerHTML=tabs.map(t=>`<button onclick="show('${t[0]}')">${t[1]}</button>`).join("")+'<button class="red" onclick="signOut()">Sign Out</button>';
+show("home");
+}
+
+async function show(p){
+page=p;say("");$("view").innerHTML=card("Loading...");
+try{const h=await views[p]();if(page===p)$("view").innerHTML=h}
+catch(e){$("view").innerHTML="";say(e.message,"red")}
+}
+
+const post=x=>card(`<b>${esc(x.title)}</b><p>${esc(x.description)}</p><small>${x.event_date?new Date(x.event_date).toLocaleString():""}</small>`);
+const myIds=async type=>member?(await q(db.from(T[type][1]).select("*").eq("member_id",member.id))).map(x=>x[T[type][2]]):[];
+
+async function groups(type,onlyMine){
+const [all,joined,news]=await Promise.all([
+q(db.from(T[type][0]).select("*").order("name")),
+myIds(type),
+q(db.from("events").select("*").eq("group_type",type).order("created_at",{ascending:false}))]);
+const reqs=type==="department"&&member?await q(db.from("department_join_requests").select("*").eq("member_id",member.id)):[];
+return list(all.filter(g=>!onlyMine||joined.includes(g.id)),g=>{
+const inside=joined.includes(g.id);
+const see=inside||poster||mine.some(a=>a.group_type===type&&a.group_id==g.id);
+const r=reqs.find(x=>x.department_id===g.id);
+let btn="";
+if(inside)btn="<small>✅ You are a member</small>";
+else if(r)btn=`<small>Request ${esc(r.status)}</small>`;
+else if(member)btn=`<button onclick="join('${type}',${Number(g.id)})">${type==="ministry"?"Join":"Request to Join"}</button>`;
+const items=news.filter(n=>n.group_id==g.id);
+return card(`<h4>${esc(g.name)}</h4><p>${esc(g.description)}</p>${btn}`+(see?"<h4>Announcements</h4>"+list(items,post,"No announcements yet."):"<p><small>Join to see announcements.</small></p>"));
+},onlyMine?"You have not joined any yet.":"None added yet. Add them under Manage Groups.");
+}
+
+const views={
+home:async()=>card("<h3>Welcome to Fire City Assembly</h3><p>View announcements, programmes, ministries and departments.</p>"),
+ann:async()=>list((await q(db.from("events").select("*").is("group_type",null).order("created_at",{ascending:false}))).filter(x=>x.category!=="event"),post,"No announcements yet."),
+events:async()=>list(await q(db.from("events").select("*").eq("category","event").order("event_date")),post,"No events yet."),
+ministry:()=>groups("ministry"),
+department:()=>groups("department"),
+my:async()=>"<h3>My Ministries</h3>"+await groups("ministry",true)+"<h3>My Departments</h3>"+await groups("department",true),
+post:async()=>{
+let opts=poster?'<option value="">Whole Church</option>':"";
+for(const type in T){
+const all=await q(db.from(T[type][0]).select("*").order("name"));
+opts+=all.filter(g=>poster||mine.some(a=>a.group_type===type&&a.group_id==g.id)).map(g=>`<option value="${type}:${g.id}">${esc(g.name)}</option>`).join("");
+}
+const all=poster?await q(db.from("events").select("*").order("created_at",{ascending:false})):[];
+return `<form onsubmit="publish(event)"><select id="to">${opts}</select><input id="title" placeholder="Title" required><textarea id="desc" placeholder="Details"></textarea><label><input type="checkbox" id="isEvent" style="width:auto"> This is a whole-church event</label><input type="datetime-local" id="date"><button>Publish</button></form>`+all.map(x=>card(`${esc(x.title)} <button class="red" onclick="remove('events',${Number(x.id)})">Delete</button>`)).join("");
+},
+reg:async()=>list(await q(db.from("registration_requests").select("*").order("created_at",{ascending:false})),r=>card(`<b>${esc(r.full_name)}</b><p>${esc(r.phone_number)} · ${esc(r.email_address)}</p><p>${esc(r.additional_information)}</p><small>${esc(r.status)}</small>`+(r.status==="pending"?`<br><button onclick="approve(${Number(r.id)})">Approve</button> <button class="red" onclick="reject(${Number(r.id)})">Reject</button>`:"")),"No requests."),
+dreq:async()=>{
+const [r,m,d]=await Promise.all([q(db.from("department_join_requests").select("*").eq("status","pending")),q(db.from("members").select("*")),q(db.from("departments").select("*"))]);
+return list(r,x=>card(`<b>${esc(m.find(y=>y.id===x.member_id)?.full_name)}</b><p>${esc(d.find(y=>y.id===x.department_id)?.name)}</p><button onclick="review(${Number(x.id)},'approved')">Approve</button> <button class="red" onclick="review(${Number(x.id)},'rejected')">Reject</button>`),"No pending requests.");
+},
+members:async()=>list(await q(db.from("members").select("*").order("full_name")),m=>card(`<b>${esc(m.full_name)}</b><p>${esc(m.phone_number)} · ${esc(m.email_address)}</p><small>${esc(m.account_status)}</small>`),"No members."),
+att:async()=>{
+const [m,a]=await Promise.all([q(db.from("members").select("*").order("full_name")),q(db.from("attendance").select("*").order("service_date",{ascending:false}).limit(100))]);
+return `<form onsubmit="attend(event)"><select id="mem" required>${options(m,"full_name")}</select><input type="date" id="date" required><button>Record Present</button></form>`+list(a,x=>card(`${esc(m.find(y=>y.id===x.member_id)?.full_name)} · ${esc(x.service_date)}`),"No records.");
+},
+groups:async()=>{
+let h=`<form onsubmit="addGroup(event)"><select id="type"><option value="ministry">Ministry</option><option value="department">Department</option></select><input id="name" placeholder="Name" required><textarea id="desc" placeholder="Description"></textarea><button>Add</button></form>`;
+for(const type in T){
+const t=T[type][0];
+h+=`<h3>${t}</h3>`+list(await q(db.from(t).select("*").order("name")),g=>card(`${esc(g.name)}<br><button onclick="rename('${t}',${Number(g.id)})">Rename</button> <button class="red" onclick="remove('${t}',${Number(g.id)})">Delete</button>`),"None yet.");
+}
+return h;
+},
+pubs:async()=>{
+const [m,a,mi,de]=await Promise.all(["members","group_leaders","ministries","departments"].map(t=>q(db.from(t).select("*"))));
+const all=[...mi.map(g=>({v:"ministry:"+g.id,name:g.name})),...de.map(g=>({v:"department:"+g.id,name:g.name}))];
+return `<form onsubmit="assign(event)"><select id="mem" required>${options(m.filter(x=>x.auth_user_id),"full_name","auth_user_id")}</select><select id="to" required>${options(all,"name","v")}</select><button>Assign</button></form>`+list(a,x=>card(`${esc(m.find(y=>y.auth_user_id===x.user_id)?.full_name)} · ${esc(all.find(g=>g.v===x.group_type+":"+x.group_id)?.name)} <button class="red" onclick="remove('group_leaders',${Number(x.id)})">Remove</button>`),"No publishers.");
+},
+giving:async()=>{
+const [m,g]=await Promise.all([q(db.from("members").select("*").order("full_name")),q(db.from("giving_records").select("*").order("giving_date",{ascending:false}))]);
+return `<form onsubmit="give(event)"><select id="mem" required>${options(m,"full_name")}</select><input id="amount" type="number" min="0.01" step="0.01" placeholder="Amount" required><input id="kind" placeholder="Giving type" required><input id="date" type="date" required><button>Save</button></form>`+list(g,x=>card(`${esc(m.find(y=>y.id===x.member_id)?.full_name)} · ${esc(x.giving_type)} · ${Number(x.amount).toFixed(2)} · ${esc(x.giving_date)}`),"No records.");
+}
+};
+
+async function act(p,done){
+try{await q(p);await show(page);say(done)}
+catch(e){say(e.code==="23505"?"This already exists.":e.message,"red")}
+}
+const join=(type,id)=>type==="ministry"
+?act(db.from("ministry_memberships").insert({member_id:member.id,ministry_id:id}),"You have joined.")
+:act(db.from("department_join_requests").insert({member_id:member.id,department_id:id,status:"pending"}),"Request sent for approval.");
+function publish(e){
+e.preventDefault();
+const [type,id]=$("to").value.split(":");
+const category=type||($("isEvent").checked?"event":"announcement");
+act(db.from("events").insert({title:$("title").value.trim(),description:$("desc").value.trim(),category,group_type:type||null,group_id:id?Number(id):null,event_date:$("date").value?new Date($("date").value).toISOString():null,created_by:user.id}),"Published.");
+}
+function addGroup(e){e.preventDefault();act(db.from(T[$("type").value][0]).insert({name:$("name").value.trim(),description:$("desc").value.trim()}),"Added.")}
+function assign(e){e.preventDefault();const [type,id]=$("to").value.split(":");act(db.from("group_leaders").insert({user_id:$("mem").value,group_type:type,group_id:Number(id)}),"Assigned.")}
+function attend(e){e.preventDefault();act(db.from("attendance").insert({member_id:Number($("mem").value),service_date:$("date").value,status:"present"}),"Attendance recorded.")}
+function give(e){e.preventDefault();act(db.from("giving_records").insert({member_id:Number($("mem").value),amount:Number($("amount").value),giving_type:$("kind").value.trim(),giving_date:$("date").value}),"Saved.")}
+const remove=(t,id)=>confirm("Are you sure?")&&act(db.from(t).delete().eq("id",id),"Removed.");
+const approve=id=>confirm("Approve?")&&act(db.rpc("approve_registration",{request_id:id}),"Approved.");
+const reject=id=>confirm("Reject?")&&act(db.from("registration_requests").update({status:"rejected",reviewed_by:user.email}).eq("id",id),"Rejected.");
+const review=(id,status)=>confirm("Are you sure?")&&act(db.from("department_join_requests").update({status}).eq("id",id),"Request "+status+".");
+function rename(t,id){const name=(prompt("New name")||"").trim();if(name)act(db.from(t).update({name}).eq("id",id),"Renamed.")}
+async function signOut(){await db.auth.signOut();location.href="index.html"}
+
+start().catch(e=>say(e.message,"red"));
 </script>
 </body>
 </html>
