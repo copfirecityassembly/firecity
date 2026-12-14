@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Member Registration | Fire City Assembly</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f2f5f9}
+header{background:#064A91;color:#fff;text-align:center;padding:22px 12px;border-bottom:5px solid #FFD447}
+h1{color:#FFD447;font-size:22px}
+h2{color:#064A91}
+form{max-width:500px;margin:20px auto;background:#fff;padding:22px;border-radius:10px}
+input,textarea,button{width:100%;padding:13px;margin:8px 0;border:1px solid #ccc;border-radius:6px;font-size:15px}
+button{background:#064A91;color:#fff;border:0}
+</style>
+</head>
+<body>
+<header>THE CHURCH OF PENTECOST<br>DOWNTOWN OFAAKOR AREA<br>QUEEN CITY DISTRICT<h1>C.O.P. FIRE CITY ASSEMBLY</h1>MEMBER REGISTRATION</header>
+<form id="form">
+<h2>Request Portal Access</h2>
+<input id="full_name" placeholder="Full name" required>
+<input id="phone_number" type="tel" placeholder="Phone number" required>
+<input id="email_address" type="email" placeholder="Email address" required>
+<textarea id="additional_information" placeholder="Additional information (optional)"></textarea>
+<p>Church administration will verify your request. You cannot log in until it is approved.</p>
+<button id="btn">Submit Registration Request</button>
+<p id="msg" role="status"></p>
+<a href="index.html">Back to Login</a>
+</form>
+<script>
+const form=document.getElementById("form"),msg=document.getElementById("msg"),btn=document.getElementById("btn");
+form.addEventListener("submit",async e=>{
+e.preventDefault();
+btn.disabled=true;
+msg.textContent="Submitting...";
+try{
+const db=window.supabase.createClient("https://hlpatmeyeukisudjxxij.supabase.co","sb_publishable_ijB4sOzzuB_tawxlJkGa1w_1M91ASv2");
+const row={status:"pending"};
+["full_name","phone_number","email_address","additional_information"].forEach(k=>row[k]=document.getElementById(k).value.trim()||null);
+const {error}=await db.from("registration_requests").insert(row);
+if(error)throw error;
+form.reset();
+msg.textContent="Request submitted. Please wait for church administration to verify it.";
+}catch(err){msg.textContent="Error: "+err.message}
+btn.disabled=false;
+});
+</script>
+</body>
+</html>
