@@ -111,6 +111,17 @@ footer {
     margin-top: 22px;
     font-size: 13px;
 }
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: -30px;
+    background:
+        linear-gradient(rgba(6,74,145,0.72), rgba(4,54,109,0.85)),
+        url("church.jpg") center / cover no-repeat;
+    filter: blur(10px);
+    z-index: -1;
+}
 </style>
 </head>
 
@@ -244,4 +255,3 @@ form.addEventListener("submit", login);
 </script>
 </body>
 </html>
-
